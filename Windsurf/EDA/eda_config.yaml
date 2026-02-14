@@ -1,0 +1,87 @@
+# =============================================================================
+# EDA-Agent Configuration
+# =============================================================================
+
+
+# *****************************************************************************
+# *                                                                           *
+# *                    >>> USER INPUT SECTION <<<                             *
+# *                                                                           *
+# *   Modify the values below to configure your EDA analysis                  *
+# *                                                                           *
+# *****************************************************************************
+
+# 1. BIGQUERY QUERY - Your data source query
+bigquery:
+  project_id: "gcp-daci-omni-edp-prd"
+  query: |
+    SELECT
+      order_delivered_timestamp,
+      order_service_time,
+      resource_type,
+      order_line_number,
+      customer_addr_city,
+      customer_addr_state,
+      delivery_task_type,
+      driver_id,
+      fulfill_loc,
+      item_category,
+      resource_company_name,
+      source_channel,
+      customer_is_pro_order,
+      commercial_or_customer,
+      haul_away_flag,
+      major_appliance_flag
+    FROM
+      `gcp-daci-omni-edp-prd.daci_omni_edp_gold.edp_dst_orderline_level`
+    WHERE
+      DATE(order_delivered_timestamp) >= '2026-01-01'
+      AND DATE(order_delivered_timestamp) <= '2026-01-31'
+      AND order_line_number = 1
+      AND order_service_time IS NOT NULL
+      AND UPPER(resource_type) NOT IN (
+        'HALF DEDICATED BOX TRUCK',
+        'DEDICATED BOX TRUCK',
+        'GIG EXTRA LARGE',
+        'GIG LARGE',
+        'GIG MEDIUM',
+        'GIG MICRO',
+        'GIG SMALL',
+        'GIG STANDARD',
+        'NO_DATA'
+      )
+
+# 2. METRIC - The column to analyze
+metric:
+  column: "order_service_time"
+  description: "Time taken to complete an order delivery service"
+
+# 3. DATE - Date column and range for analysis
+date:
+  column: "order_delivered_timestamp"
+  start_date: "2026-01-01"
+  end_date: "2026-01-31"
+
+# *****************************************************************************
+# *                     END OF USER INPUT SECTION                             *
+# *****************************************************************************
+
+
+# =============================================================================
+# OPTIONAL SETTINGS (defaults work for most cases)
+# =============================================================================
+
+data_source:
+  type: "bigquery"
+
+dimensions:
+  auto_detect: true
+  max_categorical: 20
+  cardinality_threshold: 50
+
+output:
+  directory: "."
+
+llm:
+  enabled: true
+  model: "llama3.2"

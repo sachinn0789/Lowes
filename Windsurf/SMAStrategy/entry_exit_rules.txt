@@ -1,0 +1,115 @@
+
+================================================================================
+NSE SMA200 BREAKOUT STRATEGY - ENTRY/EXIT RULES
+================================================================================
+
+SCREENING CRITERIA (Daily Timeframe, Last 3 Years)
+--------------------------------------------------------------------------------
+1. Market Cap Filter:
+   - Stock must have market cap >= 2,000 crores INR
+   - Market cap fetched from Yahoo Finance
+   - For .NS tickers, assume INR if currency is ambiguous
+
+2. SMA Computation:
+   - SMA20: 20-day simple moving average of close
+   - SMA50: 50-day simple moving average of close
+   - SMA200: 200-day simple moving average of close
+
+3. Consolidation Requirement:
+   - Stock must trade BELOW daily SMA200 for at least 40 consecutive trading days
+   - "Below SMA200" = daily close < SMA200
+   - Parameter: consolidation_window = 40 (configurable)
+
+4. Daily Breakout Signal:
+   - Previous day close < Previous day SMA200
+   - Current day close > Current day SMA200
+   - This crossover marks the daily_breakout_date
+
+ENTRY SIGNAL (1H Timeframe)
+--------------------------------------------------------------------------------
+1. After daily breakout is confirmed, switch to 1H candles
+2. Compute SMA200_1H (200-period SMA on 1H closes)
+3. Entry Trigger: First 1H candle after daily breakout that closes ABOVE SMA200_1H
+4. Entry Price = Close of that 1H bar
+5. Entry Datetime = Timestamp of that 1H bar
+
+STOP-LOSS RULES
+--------------------------------------------------------------------------------
+1. Initial SL = Low of the day immediately PRIOR to daily_breakout_date
+2. Maximum SL Rule:
+   - If (entry_price - SL) / entry_price > 5%, SKIP the trade
+   - This prevents trades with excessive risk
+3. Breakeven Rule:
+   - If target not hit within 3 trading days after entry
+   - Move SL to entry_price (breakeven) at start of 4th trading day
+   - Continue monitoring until target, new SL, or timeout
+
+TARGET RULES
+--------------------------------------------------------------------------------
+1. Target = entry_price + 2 × (entry_price - SL)
+2. Risk:Reward ratio = 1:2
+3. Parameter: target_multiplier = 2.0 (configurable)
+
+EXIT RULES
+--------------------------------------------------------------------------------
+1. Target Hit:
+   - Exit when 1H bar high >= target_price
+   - Exit price = target_price
+   - Exit reason = "Target"
+
+2. Stop-Loss Hit:
+   - Exit when 1H bar low <= current_SL
+   - Exit price = current_SL (initial or breakeven)
+   - Exit reason = "SL"
+
+3. Timeout Exit:
+   - If neither SL nor target hit within 30 calendar days
+   - Exit at close of the 30th day
+   - Exit reason = "Timeout"
+
+4. Same-Bar Conflict Resolution:
+   - If both SL and target levels are within same 1H bar's high/low range
+   - Conservative mode (default): Assume SL hit first (take loss)
+   - Aggressive mode: Assume target hit first (take profit)
+   - Parameter: same_bar_pref = 'conservative' | 'aggressive'
+
+POSITION SIZING
+--------------------------------------------------------------------------------
+1. Risk per trade = risk_per_trade_pct % of initial_capital
+2. Default: risk_per_trade_pct = 1.0 (1% of capital)
+3. Position size (shares) = Risk Amount / (Entry Price - SL Price)
+4. If calculated shares <= 0, use minimum lot value
+5. Parameter: min_lot_value = 10,000 INR
+
+PYRAMIDING
+--------------------------------------------------------------------------------
+- Currently disabled (pyramiding_enabled = False)
+- No additional entries on existing positions
+
+BACKTEST PARAMETERS
+--------------------------------------------------------------------------------
+- Backtest Period: Last 2 years from current date
+- Screening Data: Last 3 years of daily data
+- Initial Capital: 100,000 INR
+- Risk per Trade: 1% of capital
+- Maximum SL: 5% of entry price
+- Consolidation Window: 40 trading days
+- Breakeven Trigger: 3 trading days
+- Maximum Trade Duration: 30 calendar days
+
+DATA SOURCES
+--------------------------------------------------------------------------------
+- Price Data: Yahoo Finance (yfinance package)
+- Daily Data: 1D interval for screening
+- Hourly Data: 1H interval for entry/exit simulation
+- Market Cap: Yahoo Finance ticker.info
+
+EDGE CASES HANDLED
+--------------------------------------------------------------------------------
+1. Insufficient historical data: Skip ticker, log warning
+2. Missing market cap: Skip ticker, log warning
+3. Hourly data gaps: Use available data, may affect SMA calculation
+4. No valid entry after breakout: Skip that breakout event
+5. End of data before exit: Exit at last available close
+
+================================================================================
